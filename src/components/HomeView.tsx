@@ -2,16 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { ChevronDownRegular } from "@fluentui/react-icons";
 import {
-  WinFolderIcon,
   WinDriveIcon,
   WinNetworkDriveIcon,
-  WinKnownFolderIcon,
   DriveMeter,
   EntryIcon,
-  knownFolderKind,
 } from "./FileIcon";
-import { api } from "../ipc";
-import type { SizeProgress } from "../types";
 import { HOME_RECENT_FOLDERS, useAppData } from "../stores/appdata";
 import { useSystemInfo } from "../hooks/useSystemInfo";
 import { formatSize } from "../util/format";
@@ -28,10 +23,10 @@ import {
   revealInFinder,
 } from "../actions";
 import { formatDate, basename } from "../util/format";
-import { parentOf, usePaneStore, useTabs } from "../stores/tabs";
+import { usePaneStore, useTabs } from "../stores/tabs";
 import { useRovingFocus } from "../hooks/useRovingFocus";
 import type { FileEntry, RecentItem } from "../types";
-import { FILE_MANAGER, ON_LINUX, os } from "../util/platform";
+import { FILE_MANAGER, ON_LINUX } from "../util/platform";
 
 function toPseudoEntry(path: string, modifiedMs: number, isDir = false): FileEntry {
   const name = basename(path);
@@ -52,57 +47,6 @@ function toPseudoEntry(path: string, modifiedMs: number, isDir = false): FileEnt
   };
 }
 
-const sizeCache = new Map<string, SizeProgress>();
-const sizeJobs = new Map<string, Promise<SizeProgress>>();
-let nextSizeJob = 2_000_000;
-
-function folderTotals(path: string, onProgress: (p: SizeProgress) => void): Promise<SizeProgress> {
-  const cached = sizeCache.get(path);
-  // Ask again next time about a folder that could not be read. The user may have allowed Doftar into it since.
-  if (cached?.done && !cached.denied) return Promise.resolve(cached);
-  let job = sizeJobs.get(path);
-  if (!job) {
-    const id = nextSizeJob++;
-    job = api
-      .folderSize([path], id, (p) => {
-        sizeCache.set(path, p);
-        onProgress(p);
-      })
-      .then((p) => {
-        sizeCache.set(path, p);
-        sizeJobs.delete(path);
-        return p;
-      });
-    // A rejected probe must leave the map at once, or every later tile re-awaits the
-    // same dead promise and never retries (the denied result deliberately does).
-    void job.catch(() => sizeJobs.delete(path));
-    sizeJobs.set(path, job);
-  }
-  return job;
-}
-
-function useQuickFolderTotals(path: string): SizeProgress | null {
-  const [totals, setTotals] = useState<SizeProgress | null>(() => sizeCache.get(path) ?? null);
-  useEffect(() => {
-    let live = true;
-    void folderTotals(path, (p) => live && setTotals(p))
-      .then((p) => live && setTotals(p))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [path]);
-  return totals;
-}
-
-function totalsLabel(t: SizeProgress | null, fallback: string): string {
-  if (!t) return fallback;
-  if (t.denied) return os("No access · allow Doftar in Privacy & Security", "No access to this folder");
-  const items = t.files + t.folders;
-  const n = `${items.toLocaleString()} item${items === 1 ? "" : "s"}`;
-  return `${n} · ${formatSize(t.bytes)}${t.done ? "" : "…"}`;
-}
-
 function tileProps(path: string, onSelect: (path: string) => void) {
   const open = () => navigateTo({ kind: "path", path });
   return {
@@ -115,35 +59,6 @@ function tileProps(path: string, onSelect: (path: string) => void) {
       }
     },
   };
-}
-
-function QuickTile(props: { pin: string; selected: boolean; onSelect: (path: string) => void }) {
-  const { pin, selected, onSelect } = props;
-  const name = basename(pin);
-  const kind = knownFolderKind(name);
-  const totals = useQuickFolderTotals(pin);
-  return (
-    <div
-      className={`qa-tile${kind ? " known" : ""}${selected ? " selected" : ""}`}
-      title={pin}
-      data-prefetch={pin}
-    >
-      <button className="qa-main" aria-pressed={selected} {...tileProps(pin, onSelect)}>
-        <span className="qa-icon" aria-hidden>
-          {kind ? <WinKnownFolderIcon kind={kind} size={44} path={pin} /> : <WinFolderIcon size={44} path={pin} />}
-        </span>
-        <span className="qa-text">
-          <span className="qa-name">{name}</span>
-          <span className="qa-sub">{totalsLabel(totals, pinLocation(pin))}</span>
-        </span>
-      </button>
-    </div>
-  );
-}
-
-function pinLocation(path: string): string {
-  const parent = parentOf(path);
-  return !parent || parent === "/" ? "Computer" : basename(parent);
 }
 
 function openFile(entry: FileEntry) {
@@ -299,7 +214,6 @@ const HIDDEN_VOLUME_NAMES = new Set(["Recovery", "Preboot", "VM", "Update"]);
 export function HomeView() {
   const appdata = useAppData(
     useShallow((s) => ({
-      pins: s.pins,
       favorites: s.favorites,
       recentFolders: s.recentFolders,
       recents: s.recents,
@@ -333,19 +247,6 @@ export function HomeView() {
 
   return (
     <div className="content home">
-      <Section label="Quick access">
-        <div className="qa-grid quick">
-          {appdata.pins.map((pin) => (
-            <QuickTile
-              key={pin}
-              pin={pin}
-              selected={selected === pin}
-              onSelect={setSelected}
-            />
-          ))}
-        </div>
-      </Section>
-
       {volumes.length > 0 && (
         <Section label="Drives">
           <div className="qa-grid">

@@ -27,8 +27,8 @@ body {
 }
 
 :root {
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
-    Arial, sans-serif;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Hiragino Sans GB", "Helvetica Neue", Arial, sans-serif;
 
   --ease-out: cubic-bezier(0.25, 1, 0.5, 1);
   /* Things leaving speed up, so they clear the screen. Same as EASE_IN in util/motion.ts. */
@@ -204,7 +204,7 @@ body {
   color: var(--text);
   background: var(--bg-window);
   cursor: default;
-  -webkit-font-smoothing: antialiased;
+  -webkit-font-smoothing: auto;
 }
 
 button {

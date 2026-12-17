@@ -72,8 +72,14 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let edit = SubmenuBuilder::with_id(app, "edit", "Edit")
         .item(&item(app, "undo", "Undo", Some("CmdOrCtrl+Z"))?)
         .item(&item(app, "redo", "Redo", Some("CmdOrCtrl+Shift+Z"))?)
-        .separator()
-        .item(&item(app, "copy", "Copy", Some("CmdOrCtrl+C"))?)
+        .separator();
+    // On macOS, a custom "copy" item lets us handle accessibility-triggered Edit > Copy
+    // without PredefinedMenuItem::copy sending `copy:` directly to WKWebView (which rings NSBeep when nothing is selected).
+    #[cfg(target_os = "macos")]
+    let edit = edit.item(&item(app, "copy", "Copy", Some("CmdOrCtrl+C"))?);
+    #[cfg(not(target_os = "macos"))]
+    let edit = edit.copy();
+    let edit = edit
         .cut()
         .paste()
         .item(&item(app, "paste_move", "Move Item Here", Some("CmdOrCtrl+Alt+V"))?)
@@ -160,6 +166,8 @@ fn file_window<R: Runtime>(app: &AppHandle<R>, win: tauri::WebviewWindow<R>) -> 
     }
 }
 
+/// Accessibility tools (e.g. PopClip / translators) invoke Edit > Copy after mouse clicks in the window;
+/// distinguish those from real Cmd+C key-down events so we only copy text selection without touching file selection.
 #[cfg(target_os = "macos")]
 fn is_in_window_non_key_event<R: Runtime>(win: &tauri::WebviewWindow<R>) -> bool {
     use objc2::rc::Retained;

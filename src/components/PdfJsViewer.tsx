@@ -524,6 +524,7 @@ export function PdfViewer() {
         break;
       // No text layer, so there is nothing to select.
       case "selectAll":
+      case "copy":
         break;
       // The toolbar is part of the flow, and the theme follows data-theme.
       case "inset":

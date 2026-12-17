@@ -128,12 +128,12 @@ export function useMenuEvents() {
       // A context menu does not block the menu bar. A choice there closes the context menu and runs the command.
       if (modal === "menu") useUI.getState().closeContextMenu();
       else if (modal) {
+        if (id === "copy" || id === "copy_text") {
+          if (field || window.getSelection()?.toString()) document.execCommand("copy");
+          return;
+        }
         if (!field) return;
         switch (id) {
-          case "copy":
-          case "copy_text":
-            document.execCommand("copy");
-            return;
           case "undo":
           case "redo":
             document.execCommand(id);

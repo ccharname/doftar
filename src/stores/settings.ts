@@ -115,7 +115,7 @@ export const useSettings = create<SettingsStore>()(
       textScale: 1,
       // Linux window controls sit on the right.
       windowButtons: ON_LINUX ? "windows" : "macos",
-      folderColor: "teal",
+      folderColor: "macos",
       selectionColor: null,
       folderColors: {},
       legacyFolderColors: {},

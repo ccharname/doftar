@@ -1,4 +1,5 @@
 export type FolderColorId =
+  | "macos"
   | "yellow"
   | "grey"
   | "blue"
@@ -17,6 +18,7 @@ export const FOLDER_COLORS: {
   /** Where the selection color takes its hue. The default is the lower stop of the back. */
   accent?: string;
 }[] = [
+  { id: "macos", label: "macOS blue", stops: ["#55b8e8", "#2493d0", "#74d0f7", "#47b1e1"] },
   { id: "yellow", label: "Yellow", stops: ["#f3b73d", "#d9962a", "#ffe08a", "#f7c04a"] },
   { id: "grey", label: "Grey", stops: ["#a3a9b3", "#7d848f", "#d6dae0", "#b4bac3"] },
   { id: "blue", label: "Slate blue", stops: ["#8aa7cc", "#6585ae", "#c4d4e9", "#9db8d8"] },

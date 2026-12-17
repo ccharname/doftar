@@ -30,8 +30,6 @@ import {
   MusicNote2Regular,
   PersonFilled,
   PersonRegular,
-  ScreenshotFilled,
-  ScreenshotRegular,
   DiamondFilled,
   DiamondRegular,
   TagFilled,
@@ -71,7 +69,6 @@ const FolderIcon = bundleIcon(FolderFilled, FolderRegular);
 const HomeIcon = bundleIcon(HomeFilled, HomeRegular);
 const ImageIcon = bundleIcon(ImageFilled, ImageRegular);
 const MusicIcon = bundleIcon(MusicNote2Filled, MusicNote2Regular);
-const ScreenshotIcon = bundleIcon(ScreenshotFilled, ScreenshotRegular);
 const VideoIcon = bundleIcon(VideoClipFilled, VideoClipRegular);
 const PersonIcon = bundleIcon(PersonFilled, PersonRegular);
 const TagIcon = bundleIcon(TagFilled, TagRegular);
@@ -96,7 +93,7 @@ function folderEntry(path: string): FileEntry {
   };
 }
 
-type SectionKey = "quick" | "drives" | "network" | "cloud" | "favorites" | "searches" | "tools";
+type SectionKey = "drives" | "network" | "cloud" | "favorites" | "searches" | "tools";
 
 const HIDDEN_VOLUME_NAMES = new Set(["Recovery", "Preboot", "VM", "Update"]);
 
@@ -108,17 +105,6 @@ const QUICK_ICONS: Record<string, React.ReactNode> = {
   Music: <MusicIcon />,
   Pictures: <ImageIcon />,
 };
-
-function unhideQuickAccess(): MenuItemSpec {
-  const hidden = useSettings.getState().hiddenQuickAccess;
-  const names = [...useAppData.getState().pins.map(baseName), "Screenshots"];
-  return {
-    key: "unhide",
-    label: "Unhide all",
-    disabled: !names.some((n) => hidden.includes(n)),
-    onSelect: () => useSettings.getState().unhideQuickAccess(),
-  };
-}
 
 function unhidePlaces(): MenuItemSpec {
   return {
@@ -146,19 +132,6 @@ function placeMenu(open: () => void, kind?: Location["kind"]): MenuItemSpec[] {
       ? [{ key: "hide", label: "Hide", dividerBefore: true, onSelect: () => useSettings.getState().hidePlace(kind) }]
       : []),
     { ...unhidePlaces(), dividerBefore: !kind },
-  ];
-}
-
-function quickAccessMenu(name: string, open: () => void): MenuItemSpec[] {
-  return [
-    { key: "open", label: "Open", onSelect: open },
-    {
-      key: "hide",
-      label: "Hide",
-      dividerBefore: true,
-      onSelect: () => useSettings.getState().hideQuickAccess(name),
-    },
-    unhideQuickAccess(),
   ];
 }
 
@@ -277,7 +250,6 @@ export function NavPane() {
     useShallow((s) => ({
       home: s.home,
       cloudDrives: s.cloudDrives,
-      pins: s.pins,
       favorites: s.favorites,
       toggleFavorite: s.toggleFavorite,
     }))
@@ -355,9 +327,6 @@ export function NavPane() {
       onSelect: () => useUI.getState().openProperties(folderEntry(drive.path)),
     },
   ];
-  const hiddenQuick = useSettings((s) => s.hiddenQuickAccess);
-  const quickPins = appdata.pins.filter((p) => !hiddenQuick.includes(baseName(p)));
-  const showScreenshots = !hiddenQuick.includes("Screenshots");
   const volumeRow = (vol: VolumeInfo) => (
     <NavRow
       key={vol.path}
@@ -394,25 +363,6 @@ export function NavPane() {
             ]
           : []),
       ]}
-    />
-  );
-
-  const folderRow = (props: {
-    key: string;
-    label: string;
-    path: string;
-    icon?: React.ReactNode;
-    menu?: () => MenuItemSpec[];
-  }) => (
-    <NavRow
-      key={props.key}
-      label={props.label}
-      icon={props.icon ?? <FolderIcon />}
-      selected={activePath === props.path}
-      onClick={() => navigateTo({ kind: "path", path: props.path })}
-      title={props.path}
-      drop={`path:${props.path}`}
-      menu={props.menu}
     />
   );
 
@@ -567,37 +517,6 @@ export function NavPane() {
       <div className="navgap" />
 
       <NavSection
-        title="Quick access"
-        open={isOpen("quick")}
-        onToggle={() => toggleSection("quick")}
-        menu={() => [unhideQuickAccess()]}
-      >
-        {quickPins.map((pin) => {
-          const name = baseName(pin);
-          return folderRow({
-            key: pin,
-            label: name,
-            path: pin,
-            icon: QUICK_ICONS[name],
-            menu: () => quickAccessMenu(name, () => navigateTo({ kind: "path", path: pin })),
-          });
-        })}
-        {showScreenshots && (
-          <NavRow
-            label="Screenshots"
-            icon={<ScreenshotIcon />}
-            selected={tab.location.kind === "screenshots"}
-            onClick={() => navigateTo({ kind: "screenshots" })}
-            title="Files named Screenshot…, wherever they are"
-            menu={() => quickAccessMenu("Screenshots", () => navigateTo({ kind: "screenshots" }))}
-          />
-        )}
-        {quickPins.length === 0 && !showScreenshots && (
-          <div className="navhint">Right-click “Quick access” to show its folders again.</div>
-        )}
-      </NavSection>
-
-      <NavSection
         title="Favorites"
         open={isOpen("favorites")}
         onToggle={() => toggleSection("favorites")}
@@ -617,7 +536,7 @@ export function NavPane() {
               <NavRow
                 key={fav.path}
                 label={fav.name}
-                icon={fav.isDir === false ? <DocumentIcon /> : <FolderIcon />}
+                icon={fav.isDir === false ? <DocumentIcon /> : (QUICK_ICONS[fav.name] ?? <FolderIcon />)}
                 selected={fav.isDir !== false && activePath === fav.path}
                 onClick={open}
                 title={fav.path}

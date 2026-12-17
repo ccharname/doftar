@@ -254,7 +254,7 @@ export function DetailsView(props: Props) {
       tabIndex={0}
       onKeyDown={onKeyDown}
       onMouseDown={onPointerDown}
-      style={{ "--dcols": gridTemplate(cols, widths), "--dcols-narrow": narrowTemplate(cols), "--drow-h": rem(rowH) } as CSSProperties}
+      style={{ "--dcols": gridTemplate(cols, widths), "--dcols-narrow": narrowTemplate(cols, widths), "--drow-h": rem(rowH) } as CSSProperties}
     >
       <div
         className={`glider${gliderIndex >= 0 ? " on" : ""}${glideInstant ? " instant" : ""}`}

@@ -1,7 +1,7 @@
 //! Quick Look for the selection, in the macOS preview panel. Tap Space to open it. Tap again or press Escape to close it.
 //! Hold Space to peek. The panel closes on release.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -14,6 +14,7 @@ const HOLD: Duration = Duration::from_millis(400);
 const POLL: Duration = Duration::from_millis(20);
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
+static OPEN: AtomicBool = AtomicBool::new(false);
 /// Increase on every open and close, so a peek's release closes only its own preview.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
@@ -84,15 +85,35 @@ pub fn quicklook(app: AppHandle, paths: Vec<String>) -> Result<(), String> {
 #[tauri::command]
 pub fn quicklook_close() {
     GENERATION.fetch_add(1, Ordering::SeqCst);
+    OPEN.store(false, Ordering::Relaxed);
     if let Some(app) = APP.get() {
         let _ = app.run_on_main_thread(native::close);
     }
+}
+
+/// Refreshes the open Quick Look panel when the selection changes, without toggling visibility.
+#[tauri::command]
+pub fn quicklook_update(app: AppHandle, paths: Vec<String>) {
+    if !OPEN.load(Ordering::Relaxed) {
+        return;
+    }
+    let paths: Vec<String> = paths
+        .into_iter()
+        .filter(|p| p.starts_with('/') && crate::paths::real(p).exists())
+        .take(MAX_ITEMS)
+        .collect();
+    if paths.is_empty() {
+        return;
+    }
+    let _ = app.run_on_main_thread(move || native::update(&paths));
 }
 
 #[cfg(target_os = "macos")]
 mod native {
     use std::cell::{OnceCell, RefCell};
     use std::ffi::CStr;
+    use std::sync::atomic::Ordering;
+    use tauri::{Emitter, Manager};
 
     use objc2::rc::Retained;
     use objc2::runtime::{
@@ -133,6 +154,47 @@ mod native {
                 url.map(ProtocolObject::from_retained)
             }
         }
+
+        impl Source {
+            #[unsafe(method(previewPanel:handleEvent:))]
+            fn handle_event(&self, _panel: Option<&QLPreviewPanel>, event: *const AnyObject) -> Bool {
+                if event.is_null() {
+                    return Bool::NO;
+                }
+                // NSEventTypeKeyDown == 10
+                let ev_type: usize = unsafe { msg_send![event, type] };
+                if ev_type != 10 {
+                    return Bool::NO;
+                }
+                // Leave modifier combos (Cmd/Option/Ctrl + Arrow) to the panel or system.
+                let mods: usize = unsafe { msg_send![event, modifierFlags] };
+                if (mods & 0x1C0000) != 0 {
+                    return Bool::NO;
+                }
+                let key_code: u16 = unsafe { msg_send![event, keyCode] };
+                let dir = match key_code {
+                    125 => "down",
+                    126 => "up",
+                    123 => "left",
+                    124 => "right",
+                    _ => return Bool::NO,
+                };
+                if let Some(app) = super::APP.get() {
+                    let target = app
+                        .webview_windows()
+                        .into_values()
+                        .find(|w| {
+                            (w.label() == "main" || w.label().starts_with("tab-"))
+                                && w.is_focused().unwrap_or(false)
+                        })
+                        .or_else(|| app.get_webview_window("main"));
+                    if let Some(win) = target {
+                        let _ = win.emit_to(win.label(), "quicklook-nav", dir.to_string());
+                    }
+                }
+                Bool::YES
+            }
+        }
     );
 
     fn source(mtm: MainThreadMarker) -> Retained<Source> {
@@ -158,12 +220,16 @@ mod native {
         };
         let source = source(mtm);
         panel.setDataSource(Some(ProtocolObject::from_ref(&*source)));
+        let _: () = msg_send![panel, setDelegate: &*source];
+        super::OPEN.store(true, Ordering::Relaxed);
     }
 
     unsafe extern "C-unwind" fn end(_: &AnyObject, _: Sel, panel: *mut AnyObject) {
         if let Some(panel) = (panel as *const QLPreviewPanel).as_ref() {
             panel.setDataSource(None);
+            let _: () = msg_send![panel, setDelegate: None::<&AnyObject>];
         }
+        super::OPEN.store(false, Ordering::Relaxed);
     }
 
     fn adopt_controller() {
@@ -201,6 +267,7 @@ mod native {
         let Some(panel) = panel else { return false };
         if panel.isVisible() {
             panel.orderOut(None);
+            super::OPEN.store(false, Ordering::Relaxed);
             return false;
         }
         ITEMS.with(|i| {
@@ -209,21 +276,24 @@ mod native {
                 .map(|p| NSURL::fileURLWithPath(&NSString::from_str(p)))
                 .collect();
         });
+        let source = source(mtm);
         unsafe {
             panel.updateController();
             if panel.dataSource().is_none() {
-                let source = source(mtm);
                 panel.setDataSource(Some(ProtocolObject::from_ref(&*source)));
             }
+            let _: () = msg_send![&*panel, setDelegate: &*source];
             panel.reloadData();
             panel.setCurrentPreviewItemIndex(0);
         }
         panel.makeKeyAndOrderFront(None);
+        super::OPEN.store(true, Ordering::Relaxed);
         true
     }
 
     /// Runs on the main thread.
     pub fn close() {
+        super::OPEN.store(false, Ordering::Relaxed);
         let Some(mtm) = MainThreadMarker::new() else { return };
         if !unsafe { QLPreviewPanel::sharedPreviewPanelExists(mtm) } {
             return;
@@ -234,6 +304,33 @@ mod native {
             }
         }
     }
+
+    /// Replaces the previewed items if the panel is currently visible. Runs on the main thread.
+    pub fn update(paths: &[String]) {
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        if !unsafe { QLPreviewPanel::sharedPreviewPanelExists(mtm) } {
+            super::OPEN.store(false, Ordering::Relaxed);
+            return;
+        }
+        let Some(panel) = (unsafe { QLPreviewPanel::sharedPreviewPanel(mtm) }) else {
+            super::OPEN.store(false, Ordering::Relaxed);
+            return;
+        };
+        if !panel.isVisible() {
+            super::OPEN.store(false, Ordering::Relaxed);
+            return;
+        }
+        ITEMS.with(|i| {
+            *i.borrow_mut() = paths
+                .iter()
+                .map(|p| NSURL::fileURLWithPath(&NSString::from_str(p)))
+                .collect();
+        });
+        unsafe {
+            panel.reloadData();
+            panel.setCurrentPreviewItemIndex(0);
+        }
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -242,5 +339,6 @@ mod native {
         false
     }
     pub fn close() {}
+    pub fn update(_: &[String]) {}
 }
 

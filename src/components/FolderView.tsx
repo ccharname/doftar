@@ -77,6 +77,7 @@ import {
   uninstallApps,
 } from "../actions";
 import { FILE_MANAGER, keys, ON_LINUX } from "../util/platform";
+import { api } from "../ipc";
 import type { FileEntry, SortKey } from "../types";
 import { isFolder, isSheet } from "../util/kinds";
 import { openReaderFromListing } from "../viewerFlight";
@@ -261,7 +262,13 @@ export function FolderView({
     setCursor,
     setKbd,
     openMenu: openRowMenu,
+    contentRef,
   });
+  useEffect(() => {
+    if (!ON_LINUX && usePanes.getState().focused === pane && tab.selection.length > 0) {
+      void api.quicklookUpdate(tab.selection).catch(() => {});
+    }
+  }, [tab.selection, pane]);
   const activeIndex = useMemo(() => {
     if (!cursor || !selectedSet.has(cursor)) return -1;
     return display.findIndex((x) => x.path === cursor);

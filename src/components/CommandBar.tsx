@@ -45,7 +45,14 @@ import {
   DismissRegular,
   TagRegular,
   TextAsteriskRegular,
+  SettingsRegular,
+  QuestionCircleRegular,
+  BookQuestionMarkRegular,
+  KeyboardRegular,
+  ArrowSyncCircleRegular,
 } from "@fluentui/react-icons";
+import { api } from "../ipc";
+import { formatSize } from "../util/format";
 import { baseName, parentOf, toggleSplit, useActiveTab, usePanes, usePreviewOpen, useTabs } from "../stores/tabs";
 import { useUI } from "../stores/ui";
 import { TagDot, TagDots } from "./TagDots";
@@ -65,6 +72,9 @@ import {
   useFolderView,
 } from "../hooks/useFolderView";
 import {
+  clearAppCache,
+  checkForUpdates,
+  showAbout,
   comparablePair,
   compareSelectedFiles,
   copySelection,
@@ -300,6 +310,65 @@ function ActivityButton({ inFolder }: { inFolder: boolean }) {
             }}
           >
             Clear activity
+          </MenuItem>
+        </MenuList>
+      </MenuPopover>
+    </Menu>
+  );
+}
+
+function SettingsMenu() {
+  const [cache, setCache] = useState<{ bytes: number; files: number } | null>(null);
+  return (
+    <Menu
+      onOpenChange={(_, d) => {
+        if (d.open) void api.cacheInfo().then(setCache).catch(() => setCache(null));
+      }}
+    >
+      <MenuTrigger disableButtonEnhancement>
+        <Tooltip content={keys("Options (⌘,)")} relationship="label">
+          <button className="cmd horizontal compact" aria-label="Options">
+            <SettingsRegular />
+          </button>
+        </Tooltip>
+      </MenuTrigger>
+      <MenuPopover>
+        <MenuList>
+          <MenuItem
+            icon={<SettingsRegular />}
+            secondaryContent={keys("⌘,")}
+            onClick={() => useUI.getState().setSettingsOpen(true)}
+          >
+            Settings…
+          </MenuItem>
+          <MenuDivider />
+          <MenuItem
+            icon={<DeleteDismissRegular />}
+            disabled={cache !== null && cache.files === 0}
+            onClick={() => void clearAppCache()}
+          >
+            {cache && cache.files > 0 ? `Clear cache (${formatSize(cache.bytes)})` : "Clear cache"}
+          </MenuItem>
+          <MenuDivider />
+          <MenuItem
+            icon={<BookQuestionMarkRegular />}
+            secondaryContent={keys("⌘?")}
+            onClick={() => useUI.getState().setHelpOpen(true)}
+          >
+            Help
+          </MenuItem>
+          <MenuItem
+            icon={<KeyboardRegular />}
+            secondaryContent={keys("⌘/")}
+            onClick={() => useUI.getState().setShortcutsOpen(true)}
+          >
+            Keyboard shortcuts
+          </MenuItem>
+          <MenuItem icon={<ArrowSyncCircleRegular />} onClick={() => checkForUpdates()}>
+            Check for updates
+          </MenuItem>
+          <MenuItem icon={<QuestionCircleRegular />} onClick={() => void showAbout()}>
+            About Doftar
           </MenuItem>
         </MenuList>
       </MenuPopover>
@@ -814,6 +883,7 @@ export function CommandBar() {
         <PatternButton />
         <PaletteButton />
         <ActivityButton inFolder={inFolder} />
+        <SettingsMenu />
         <PreviewToggle />
       </div>
     </div>

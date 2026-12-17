@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef } from "react";
-import { usePane, usePanes, useTabs } from "../stores/tabs";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { paneStore, usePane, usePanes, useTabs } from "../stores/tabs";
 import { layoutOf, scrollToIndex } from "./useVirtual";
 import { moveByRows } from "../util/layout";
 import { spacePreview } from "../actions";
+import { api } from "../ipc";
+import { pinyinInitials } from "../util/pinyin";
+import { ON_LINUX } from "../util/platform";
 import { textScale } from "../util/textScale";
 import type { FileEntry } from "../types";
 
@@ -18,15 +22,64 @@ interface Opts {
   setCursor: (path: string | null) => void;
   setKbd: (on: boolean) => void;
   openMenu: (x: number, y: number, entry: FileEntry) => void;
+  contentRef?: React.RefObject<HTMLElement | null>;
 }
 
 export function useListNav(opts: Opts) {
+  const pane = usePane();
   const ref = useRef(opts);
   ref.current = opts;
   const ahead = useRef({ buf: "", at: 0 });
   useEffect(() => {
     ahead.current = { buf: "", at: 0 };
   }, [opts.entries]);
+
+  useEffect(() => {
+    if (ON_LINUX || !("__TAURI_INTERNALS__" in window)) return;
+    const un = getCurrentWebviewWindow().listen<string>("quicklook-nav", ({ payload: dir }) => {
+      if (usePanes.getState().focused !== pane) return;
+      const { entries, grid, cursor, setCursor, setKbd, contentRef } = ref.current;
+      const n = entries.length;
+      if (n === 0) return;
+      const s = paneStore(pane).getState();
+      const tab = s.tabs.find((t) => t.id === s.activeId);
+      if (!tab) return;
+
+      let idx = cursor ? entries.findIndex((x) => x.path === cursor) : -1;
+      if (idx < 0 && tab.selection.length > 0) {
+        const last = tab.selection[tab.selection.length - 1];
+        idx = entries.findIndex((x) => x.path === last);
+      }
+
+      const listEl = contentRef?.current?.querySelector<HTMLElement>(".dtable, .gview") ?? null;
+      const layout = listEl ? layoutOf(listEl) : null;
+      let next: number;
+      if (dir === "down") {
+        next = idx < 0 ? 0 : layout ? moveByRows(layout, idx, 1) : Math.min(n - 1, idx + 1);
+      } else if (dir === "up") {
+        next = idx < 0 ? 0 : layout ? moveByRows(layout, idx, -1) : Math.max(0, idx - 1);
+      } else if (dir === "right") {
+        if (!grid) return;
+        next = idx < 0 ? 0 : Math.min(n - 1, idx + 1);
+      } else if (dir === "left") {
+        if (!grid) return;
+        next = idx < 0 ? 0 : Math.max(0, idx - 1);
+      } else {
+        return;
+      }
+
+      const target = entries[next];
+      if (!target) return;
+      s.setSelection([target.path], target.path);
+      setCursor(target.path);
+      setKbd(true);
+      if (listEl) scrollToIndex(listEl, next, grid);
+      void api.quicklookUpdate([target.path]).catch(() => {});
+    });
+    return () => {
+      void un.then((f) => f());
+    };
+  }, [pane]);
 
   return useCallback((e: React.KeyboardEvent<HTMLElement>) => {
     if (e.target !== e.currentTarget) return;
@@ -137,6 +190,16 @@ export function useListNav(opts: Opts) {
           e.preventDefault();
           go(i);
           return;
+        }
+      }
+      if (/^[a-z0-9]+$/.test(needle)) {
+        for (let k = 0; k < n; k++) {
+          const i = (start + k) % n;
+          if (pinyinInitials(entries[i].name).startsWith(needle)) {
+            e.preventDefault();
+            go(i);
+            return;
+          }
         }
       }
     }

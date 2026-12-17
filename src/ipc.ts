@@ -341,6 +341,7 @@ export const api = {
   clearCache: () => invoke<{ bytes: number; files: number }>("clear_cache"),
   quicklook: (paths: string[]) => invoke<void>("quicklook", { paths }),
   quicklookClose: () => invoke<void>("quicklook_close"),
+  quicklookUpdate: (paths: string[]) => invoke<void>("quicklook_update", { paths }),
   /** `x`, `y` are screen points. */
   openTabWindow: (tab: PortableTab, x: number, y: number) =>
     invoke<void>("open_tab_window", { tab, x, y }),

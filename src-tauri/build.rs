@@ -95,6 +95,7 @@ const COMMANDS: &[&str] = &[
     "clear_cache",
     "quicklook",
     "quicklook_close",
+    "quicklook_update",
     "share_paths",
     "open_tab_window",
     "take_window_init",

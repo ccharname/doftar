@@ -19,6 +19,7 @@ import { CompareView } from "./CompareView";
 import { fileKind, isFolder } from "../util/kinds";
 import { hasTag, matchesTagFilter, tagFilterActive, tagsIn } from "../util/tags";
 import { itemFilterActive, matchesItemFilter } from "../util/itemFilter";
+import { pinyinInitials } from "../util/pinyin";
 import { notifySettled } from "../util/transition";
 
 const NO_NAMES: string[] = [];
@@ -130,11 +131,12 @@ function ContentBody() {
 
   const resultsPage = tagPage !== null || deepTags || shotsPage;
   const source = shotsPage ? shots : resultsPage ? tagResults : listed;
-  // Lowercase once per listing, not once per keystroke.
+  // Lowercase and Pinyin initials once per listing, not once per keystroke.
   const lowered = useMemo(() => source.map((e) => e.name.toLowerCase()), [source]);
+  const initials = useMemo(() => source.map((e) => pinyinInitials(e.name)), [source]);
   const matched = useMemo(
-    () => (q ? source.filter((_, i) => lowered[i].includes(q)) : source),
-    [source, lowered, q]
+    () => (q ? source.filter((_, i) => lowered[i].includes(q) || (initials[i] !== "" && initials[i].includes(q))) : source),
+    [source, lowered, initials, q]
   );
   const searched = deep ? withTags(found.entries, useTags.getState().byPath) : matched;
   const tagged = useMemo(

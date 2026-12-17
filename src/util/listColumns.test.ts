@@ -12,7 +12,10 @@ describe("list columns", () => {
     expect(gridTemplate(["name", "size"], { name: 20, size: 1 })).toBe("20rem minmax(4rem, 1fr)");
   });
 
-  it("drops the extra columns when narrow", () => {
+  it("drops the extra columns when narrow and respects resized widths", () => {
     expect(narrowTemplate(["name", "modified", "type", "size", "tags"])).toBe("minmax(10rem, 1fr) 11.429rem 6.429rem");
+    expect(narrowTemplate(["name", "modified", "type", "size"], { name: 18, modified: 14 })).toBe(
+      "18rem 14rem minmax(6.429rem, 1fr)"
+    );
   });
 });

@@ -356,6 +356,8 @@ fn main() {
             #[cfg(target_os = "macos")]
             quicklook::quicklook_close,
             #[cfg(target_os = "macos")]
+            quicklook::quicklook_update,
+            #[cfg(target_os = "macos")]
             share::share_paths,
             windows::open_tab_window,
             windows::take_window_init,

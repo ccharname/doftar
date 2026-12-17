@@ -15,15 +15,9 @@ import {
   HomeRegular,
   MoreVerticalRegular,
   ChevronDownRegular,
-  SettingsRegular,
   CopyRegular,
   InfoRegular,
-  QuestionCircleRegular,
-  BookQuestionMarkRegular,
-  KeyboardRegular,
-  ArrowSyncCircleRegular,
   CheckmarkRegular,
-  DeleteDismissRegular,
   DesktopRegular,
   TagRegular,
   CodeRegular,
@@ -48,16 +42,13 @@ import { WinFolderIcon, WinTerminalIcon } from "./FileIcon";
 import { rankNames, splitDraft, tabComplete } from "../util/pathComplete";
 import { sameSearch, useSettings, type SavedSearch } from "../stores/settings";
 import { api } from "../ipc";
-import { formatSize, normalizePath } from "../util/format";
+import { normalizePath } from "../util/format";
 import { useUI } from "../stores/ui";
 import { keys, ON_LINUX } from "../util/platform";
 import { topOf, useHistory } from "../stores/history";
 import { useEditorChoices, useTerminalChoices } from "../stores/terminals";
 import { useDropHover } from "../stores/drag";
 import {
-  clearAppCache,
-  checkForUpdates,
-  showAbout,
   copyAsPath,
   folderEntryForPath,
   openInTerminal,
@@ -354,64 +345,6 @@ function FolderMenu({ path }: { path: string | null }) {
             }
           >
             Properties
-          </MenuItem>
-        </MenuList>
-      </MenuPopover>
-    </Menu>
-  );
-}
-
-function SettingsMenu() {
-  const [cache, setCache] = useState<{ bytes: number; files: number } | null>(null);
-  const gear = useRef<HTMLButtonElement>(null);
-  return (
-    <Menu
-      onOpenChange={(_, d) => {
-        if (d.open) void api.cacheInfo().then(setCache).catch(() => setCache(null));
-      }}
-    >
-      <MenuTrigger disableButtonEnhancement>
-        <button ref={gear} className="navbtn settings" title="Options" aria-label="Options">
-          <SettingsRegular />
-        </button>
-      </MenuTrigger>
-      <MenuPopover>
-        <MenuList>
-          <MenuItem
-            icon={<SettingsRegular />}
-            secondaryContent={keys("⌘,")}
-            onClick={() => useUI.getState().setSettingsOpen(true)}
-          >
-            Settings…
-          </MenuItem>
-          <MenuDivider />
-          <MenuItem
-            icon={<DeleteDismissRegular />}
-            disabled={cache !== null && cache.files === 0}
-            onClick={() => void clearAppCache()}
-          >
-            {cache && cache.files > 0 ? `Clear cache (${formatSize(cache.bytes)})` : "Clear cache"}
-          </MenuItem>
-          <MenuDivider />
-          <MenuItem
-            icon={<BookQuestionMarkRegular />}
-            secondaryContent={keys("⌘?")}
-            onClick={() => useUI.getState().setHelpOpen(true)}
-          >
-            Help
-          </MenuItem>
-          <MenuItem
-            icon={<KeyboardRegular />}
-            secondaryContent={keys("⌘/")}
-            onClick={() => useUI.getState().setShortcutsOpen(true)}
-          >
-            Keyboard shortcuts
-          </MenuItem>
-          <MenuItem icon={<ArrowSyncCircleRegular />} onClick={() => checkForUpdates()}>
-            Check for updates
-          </MenuItem>
-          <MenuItem icon={<QuestionCircleRegular />} onClick={() => void showAbout()}>
-            About Doftar
           </MenuItem>
         </MenuList>
       </MenuPopover>
@@ -794,7 +727,6 @@ export function AddressBar() {
           <SaveSearchButton search={{ root: searchFolder, query: search.trim(), contents: searchContents }} />
         )}
       </div>
-      <SettingsMenu />
     </div>
   );
 }

@@ -124,6 +124,7 @@
     "allow-clear-cache",
     "allow-quicklook",
     "allow-quicklook-close",
+    "allow-quicklook-update",
     "allow-share-paths",
     "allow-open-tab-window",
     "allow-take-window-init",

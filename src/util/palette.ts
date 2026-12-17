@@ -2,7 +2,8 @@
  * The commands of the command palette. They are the commands of the menu bar, with the same ids, so each runs as its menu item does.
  * Keep in step with src-tauri/src/menu.rs.
  */
-import { FILE_MANAGER, keys } from "./platform";
+import { FILE_MANAGER, keys, ON_LINUX } from "./platform";
+import { hasCJK, pinyinInitials } from "./pinyin";
 
 type PaletteCommand = { id: string; label: string; group: string; keys?: string; also?: string };
 
@@ -17,7 +18,7 @@ const COMMANDS: PaletteCommand[] = [
   { id: "copy_to", label: "Copy to…", group: "File", also: "send folder destination" },
   { id: "open", label: "Open selection", group: "File", keys: "⌘↓" },
   { id: "get_info", label: "Properties", group: "File", keys: "⌘I", also: "info details size" },
-  { id: "rename", label: "Rename", group: "File", keys: "F2" },
+  { id: "rename", label: "Rename", group: "File", keys: ON_LINUX ? "F2" : "↩" },
   { id: "duplicate", label: "Duplicate", group: "File", keys: "⌘D", also: "copy clone" },
   { id: "reveal_in_finder", label: `Reveal in ${FILE_MANAGER}`, group: "File", keys: "⌥⌘R", also: `show ${FILE_MANAGER.toLowerCase()}` },
   { id: "open_terminal", label: "Open in Terminal", group: "File", keys: "⌥⌘T", also: "shell console" },
@@ -72,14 +73,7 @@ const COMMANDS: PaletteCommand[] = [
 
 export const PALETTE_COMMANDS: PaletteCommand[] = COMMANDS.map((c) => (c.keys ? { ...c, keys: keys(c.keys) } : c));
 
-/**
- * How well `query` matches `text`. Higher is better. -1 is no match.
- * Every query character must appear in order. A run scores more, and more again at the start of a word.
- */
-export function matchScore(query: string, text: string): number {
-  const q = query.toLowerCase().replace(/\s+/g, "");
-  if (!q) return 0;
-  const t = text.toLowerCase();
+function scoreOrdered(q: string, t: string): number {
   let score = 0;
   let at = 0;
   let run = 0;
@@ -92,6 +86,21 @@ export function matchScore(query: string, text: string): number {
     at = i + 1;
   }
   return score;
+}
+
+/**
+ * How well `query` matches `text`. Higher is better. -1 is no match.
+ * Every query character must appear in order. A run scores more, and more again at the start of a word.
+ */
+export function matchScore(query: string, text: string): number {
+  const q = query.toLowerCase().replace(/\s+/g, "");
+  if (!q) return 0;
+  const direct = scoreOrdered(q, text.toLowerCase());
+  if (/^[a-z0-9]+$/.test(q) && hasCJK(text)) {
+    const py = scoreOrdered(q, pinyinInitials(text));
+    if (py >= 0) return Math.max(direct, py - 2);
+  }
+  return direct;
 }
 
 const MONTH_MS = 30 * 24 * 3600 * 1000;

@@ -12,7 +12,6 @@ import { textScale } from "../util/textScale";
 import {
   buildLayout,
   rowAtY,
-  type Geometry,
   type Group,
   type Layout,
 } from "../util/layout";

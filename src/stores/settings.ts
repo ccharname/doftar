@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { ContentFilter, GroupBy, SortKey, Tag, ViewMode } from "../types";
+import type { ListIconSize } from "../hooks/useVirtual";
 import type { FolderColorId } from "../util/folderColors";
 import { dateFormat, type ClockStyle, type DateStyle } from "../util/format";
 import { applyTextScale } from "../util/textScale";
@@ -54,6 +55,7 @@ interface SettingsStore {
   sortAsc: boolean;
   groupBy: GroupBy;
   iconSize: number;
+  listIconSize: ListIconSize;
   showHidden: boolean;
   /** Optional list view columns that are shown. */
   listColumns: ColumnKey[];
@@ -125,6 +127,7 @@ export const useSettings = create<SettingsStore>()(
       sortAsc: true,
       groupBy: "none",
       iconSize: 72,
+      listIconSize: "small",
       showHidden: false,
       listColumns: DEFAULT_LIST_COLUMNS,
       searchContents: false,

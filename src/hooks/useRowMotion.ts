@@ -62,7 +62,7 @@ function slotter(grid: boolean, cols: number, width: number, k: number) {
     const row = layout.rows[layout.rowOf[i]];
     if (!row) return { x: 0, y: 0, w: 0, h: 0 };
     if (!grid) {
-      return { x: 0, y: (DETAILS_HEADER + row.top) * k, w: 0, h: DETAILS_ROW * k };
+      return { x: 0, y: (DETAILS_HEADER + row.top) * k, w: 0, h: row.height * k };
     }
     return {
       x: GRID_PAD_X * k + (i - row.start) * (tileW + gap),
@@ -155,7 +155,8 @@ export function useRowMotion(opts: {
     const baseMs = dur("base");
     const cols = Math.max(1, win.cols);
     const slot = slotter(grid, cols, list.clientWidth, k);
-    const reach = MAX_TRAVEL_ROWS * (grid ? GRID_TILE_H + GRID_GAP : DETAILS_ROW) * k;
+    const detailsRow = win.layout.rows.find((r) => !r.group)?.height ?? DETAILS_ROW;
+    const reach = MAX_TRAVEL_ROWS * (grid ? GRID_TILE_H + GRID_GAP : detailsRow) * k;
 
     for (const i of moved) {
       const el = document.getElementById(itemDomId(i, pane));

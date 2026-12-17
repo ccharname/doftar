@@ -30,6 +30,7 @@ import { renameDraft, setRenameDraft } from "../util/renameDraft";
 import { RenameError } from "./RenameError";
 import {
   DETAILS_HEADER,
+  listIconMetrics,
   useRevealRenaming,
   useVirtualWindow,
 } from "../hooks/useVirtual";
@@ -143,6 +144,10 @@ export function DetailsView(props: Props) {
   }, [selectedShown, allSelected, showChecks]);
   const { sortKey, sortAsc, colWidths } = useFolderView();
   const listColumns = useSettings((s) => s.listColumns);
+  const listIconSize = useSettings((s) => s.listIconSize);
+  const scale = useSettings((s) => s.textScale);
+  const { iconPx: baseIconPx, rowH } = listIconMetrics(listIconSize);
+  const iconPx = Math.round(baseIconPx * scale);
   const cols = useMemo(() => shownColumns(listColumns), [listColumns]);
   // Widths while a header edge is dragged. Saved for the folder on release.
   const [dragWidths, setDragWidths] = useState<ColumnWidths | null>(null);
@@ -218,6 +223,7 @@ export function DetailsView(props: Props) {
           index={i}
           rowIndex={r}
           cols={cols}
+          iconPx={iconPx}
           selected={selected.has(entry.path)}
           cursor={cursor === entry.path}
           renaming={renaming === entry.path}
@@ -248,7 +254,7 @@ export function DetailsView(props: Props) {
       tabIndex={0}
       onKeyDown={onKeyDown}
       onMouseDown={onPointerDown}
-      style={{ "--dcols": gridTemplate(cols, widths), "--dcols-narrow": narrowTemplate(cols) } as CSSProperties}
+      style={{ "--dcols": gridTemplate(cols, widths), "--dcols-narrow": narrowTemplate(cols), "--drow-h": rem(rowH) } as CSSProperties}
     >
       <div
         className={`glider${gliderIndex >= 0 ? " on" : ""}${glideInstant ? " instant" : ""}`}
@@ -365,6 +371,7 @@ const DetailRow = memo(function DetailRow(props: {
   index: number;
   rowIndex: number;
   cols: ColumnKey[];
+  iconPx: number;
   selected: boolean;
   cursor: boolean;
   renaming: boolean;
@@ -382,6 +389,7 @@ const DetailRow = memo(function DetailRow(props: {
     index,
     rowIndex,
     cols,
+    iconPx,
     selected,
     cursor,
     renaming,
@@ -425,7 +433,7 @@ const DetailRow = memo(function DetailRow(props: {
             onDoubleClick={(e) => e.stopPropagation()}
           />
         )}
-        <EntryIcon entry={entry} size={24} />
+        <EntryIcon entry={entry} size={iconPx} />
         {renaming ? (
           <RenameInput entry={entry} />
         ) : (

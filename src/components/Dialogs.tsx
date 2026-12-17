@@ -7,6 +7,7 @@ import { currentEditors, useEditorChoices, useTerminalChoices, type TerminalApp 
 import { useResolvedTheme } from "../hooks/useResolvedTheme";
 import { accentFor } from "../util/accent";
 import { TEXT_SCALES } from "../util/textScale";
+import { LIST_ICON_SIZES } from "../hooks/useVirtual";
 import { useExitGhost } from "../util/exitGhost";
 import { useFileIdsFor } from "../stores/fileIds";
 import { FOLDER_COLORS, folderStops, type FolderColorId } from "../util/folderColors";
@@ -1048,6 +1049,7 @@ const CLOCKS = [
   ["24", "24-hour"],
 ] as const;
 const TEXT_SIZES = TEXT_SCALES.map((t) => [t.value, t.label] as const);
+const LIST_ICON_OPTIONS = LIST_ICON_SIZES.map(([id, label]) => [id, label] as const);
 
 /** Every preference in one place (⌘,). Each change applies at once, so there is no Cancel. */
 function SettingsDialog() {
@@ -1058,6 +1060,7 @@ function SettingsDialog() {
     useShallow((s) => ({
       theme: s.theme,
       textScale: s.textScale,
+      listIconSize: s.listIconSize,
       windowButtons: s.windowButtons,
       folderColor: s.folderColor,
       selectionColor: s.selectionColor,
@@ -1082,6 +1085,14 @@ function SettingsDialog() {
           </Row>
           <Row label="Text size">
             <Seg label="Text size" value={s.textScale} options={TEXT_SIZES} onPick={(textScale) => s.set({ textScale })} />
+          </Row>
+          <Row label="List icon size">
+            <Seg
+              label="List icon size"
+              value={s.listIconSize ?? "small"}
+              options={LIST_ICON_OPTIONS}
+              onPick={(listIconSize) => s.set({ listIconSize })}
+            />
           </Row>
           {/* Linux uses the window manager's own buttons, so there is nothing to style. */}
           {!ON_LINUX && (

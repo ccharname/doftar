@@ -24,6 +24,15 @@ export const DETAILS_GUTTER = 36;
 export const DETAILS_GROUP_H = 36;
 export const GRID_GROUP_H = 36;
 export const GRID_GAP = 4;
+/** List view icon sizes matching macOS Finder's Small / Large options. */
+export type ListIconSize = "small" | "large";
+export const LIST_ICON_SIZES: readonly [ListIconSize, string, number, number][] = [
+  ["small", "Small", 16, 28],
+  ["large", "Large", 32, 44],
+];
+export function listIconMetrics(size: ListIconSize | undefined): { iconPx: number; rowH: number } {
+  return size === "large" ? { iconPx: 32, rowH: 44 } : { iconPx: 16, rowH: 28 };
+}
 /** Icon view sizes, Explorer's Small to Extra large. The default is 72. */
 export const ICON_SIZES: [number, string][] = [
   [48, "Small"],
@@ -54,8 +63,6 @@ export interface VirtualWindow {
   cols: number;
   layout: Layout;
 }
-
-const DETAILS_GEOM: Geometry = { rowH: DETAILS_ROW, headerH: DETAILS_GROUP_H, gap: 0 };
 
 const layouts = new WeakMap<HTMLElement, Layout>();
 
@@ -96,6 +103,8 @@ export function useVirtualWindow(
 ): VirtualWindow {
   const scaleSetting = useSettings((s) => s.textScale);
   const itemInfo = useSettings((s) => s.gridItemInfo);
+  const listIconSize = useSettings((s) => s.listIconSize);
+  const detailsRowH = listIconMetrics(listIconSize).rowH;
   const [cols, setCols] = useState(1);
   const layout = useMemo(
     () =>
@@ -103,9 +112,9 @@ export function useVirtualWindow(
         count,
         groups,
         cols,
-        grid ? { rowH: gridTileH(iconSize, itemInfo), headerH: GRID_GROUP_H, gap: GRID_GAP } : DETAILS_GEOM
+        grid ? { rowH: gridTileH(iconSize, itemInfo), headerH: GRID_GROUP_H, gap: GRID_GAP } : { rowH: detailsRowH, headerH: DETAILS_GROUP_H, gap: 0 }
       ),
-    [count, groups, cols, grid, iconSize, itemInfo]
+    [count, groups, cols, grid, iconSize, itemInfo, detailsRowH]
   );
   const [win, setWin] = useState<VirtualWindow>(() => {
     const lastRow = Math.min(layout.rows.length, 80);

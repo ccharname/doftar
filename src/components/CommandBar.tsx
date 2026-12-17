@@ -57,7 +57,7 @@ import { useAppData } from "../stores/appdata";
 import type { Step } from "../types";
 import { useSettings } from "../stores/settings";
 import { useRovingFocus } from "../hooks/useRovingFocus";
-import { ICON_SIZES } from "../hooks/useVirtual";
+import { ICON_SIZES, LIST_ICON_SIZES, type ListIconSize } from "../hooks/useVirtual";
 import {
   applyViewToAll,
   resetFolderView,
@@ -401,6 +401,7 @@ function ViewMenu() {
     ...(s.showHidden ? ["hidden"] : []),
   ];
   const sizeLabel = ICON_SIZES.find(([px]) => px === s.iconSize)?.[1];
+  const listSizeLabel = LIST_ICON_SIZES.find(([id]) => id === (s.listIconSize ?? "small"))?.[1] ?? "Small";
   return (
     <Menu
       checkedValues={{ viewMode: [s.viewMode], options }}
@@ -455,6 +456,29 @@ function ViewMenu() {
                 <MenuList>
                   {[...ICON_SIZES].reverse().map(([px, label]) => (
                     <MenuItemRadio key={px} name="iconSize" value={String(px)}>
+                      {label}
+                    </MenuItemRadio>
+                  ))}
+                </MenuList>
+              </MenuPopover>
+            </Menu>
+            <Menu
+              checkedValues={{ listIconSize: [s.listIconSize ?? "small"] }}
+              onCheckedValueChange={(_, d) => {
+                const v = d.checkedItems[0] as ListIconSize | undefined;
+                if (v) {
+                  useSettings.getState().set({ listIconSize: v });
+                  if (s.viewMode !== "details") setFolderView({ viewMode: "details" });
+                }
+              }}
+            >
+              <MenuTrigger disableButtonEnhancement>
+                <MenuItem secondaryContent={listSizeLabel}>List icon size</MenuItem>
+              </MenuTrigger>
+              <MenuPopover>
+                <MenuList>
+                  {LIST_ICON_SIZES.map(([id, label]) => (
+                    <MenuItemRadio key={id} name="listIconSize" value={id}>
                       {label}
                     </MenuItemRadio>
                   ))}

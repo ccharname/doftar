@@ -549,7 +549,7 @@ body > .fui-FluentProvider {
   flex-basis: var(--preview-w);
 }
 .app.split:has(> .pane > .main > .preview-slot:not(.closed)) > .pane:has(> .main > .navpane-slot:not(.closed)) {
-  flex-basis: 16.429rem;
+  flex-basis: var(--nav-w, 12.857rem);
 }
 @media (prefers-reduced-motion: no-preference) {
   /* Same timing as .preview-slot, so the seam moves with the bar. */
@@ -559,7 +559,8 @@ body > .fui-FluentProvider {
   .app.split:has(> .pane > .main > .preview-slot:not(.closed)) > .pane {
     transition: flex-basis var(--dur-slow) var(--ease-spring);
   }
-  .app.split:has(> .pane > .main > .preview-slot.resizing) > .pane {
+  .app.split:has(> .pane > .main > .preview-slot.resizing) > .pane,
+  .app.split:has(> .pane > .main > .navpane-slot.resizing) > .pane {
     transition: none;
   }
 }
@@ -579,11 +580,6 @@ body > .fui-FluentProvider {
 }
 .app.split .pane.focused .content-frame::after {
   opacity: 1;
-}
-@media (max-width: 1180px) {
-  .app.split .navpane {
-    width: 12.857rem;
-  }
 }
 .prop-row span:not(.prop-label),
 .dialog-body,
@@ -1359,11 +1355,48 @@ body .new-btn:active {
   border-bottom: 1px solid var(--border);
 }
 .navpane-slot {
+  position: relative;
   flex: none;
   display: flex;
-  width: 16.429rem;
+  width: var(--nav-w, 12.857rem);
   overflow: hidden;
   transition: width var(--dur-slow) var(--ease-out);
+}
+.navpane-slot.resizing {
+  transition: none;
+}
+.nav-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  z-index: 2;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.nav-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.nav-resizer:hover::after {
+  opacity: 1;
+  transition-delay: 150ms;
+}
+.nav-resizer:focus-visible {
+  outline: none;
+}
+.nav-resizer:focus-visible::after,
+.navpane-slot.resizing .nav-resizer::after {
+  opacity: 1;
+  transition-delay: 0s;
 }
 .navpane-slot > .navpane {
   transition: opacity var(--dur) var(--ease-out), transform var(--dur-slow) var(--ease-out);
@@ -1385,7 +1418,7 @@ body .new-btn:active {
 }
 .navpane {
   position: relative;
-  width: 16.429rem;
+  width: var(--nav-w, 12.857rem);
   flex: none;
   overflow-y: auto;
   overflow-x: hidden;

@@ -93,6 +93,7 @@ interface SettingsStore {
   editorExtras: string[];
   /** Make thumbnails for files on external volumes. If off, a private drive leaves no previews. */
   externalThumbnails: boolean;
+  navWidth: number;
   previewWidth: number;
   /** Height of the info section in rem. 0 shows only the name, kind and date. */
   previewInfoHeight: number;
@@ -108,6 +109,7 @@ interface SettingsStore {
   set: (patch: Partial<SettingsStore>) => void;
 }
 
+export const DEFAULT_NAV_REM = 12.857;
 export const DEFAULT_PREVIEW_REM = 24;
 
 export const useSettings = create<SettingsStore>()(
@@ -136,6 +138,7 @@ export const useSettings = create<SettingsStore>()(
       verifyCopies: false,
       swipeNavigation: true,
       gridItemInfo: false,
+      navWidth: DEFAULT_NAV_REM,
       previewWidth: DEFAULT_PREVIEW_REM,
       previewInfoHeight: 0,
       filter: "all",

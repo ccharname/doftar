@@ -73,7 +73,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "undo", "Undo", Some("CmdOrCtrl+Z"))?)
         .item(&item(app, "redo", "Redo", Some("CmdOrCtrl+Shift+Z"))?)
         .separator()
-        .copy()
+        .item(&item(app, "copy", "Copy", Some("CmdOrCtrl+C"))?)
         .cut()
         .paste()
         .item(&item(app, "paste_move", "Move Item Here", Some("CmdOrCtrl+Alt+V"))?)
@@ -160,6 +160,35 @@ fn file_window<R: Runtime>(app: &AppHandle<R>, win: tauri::WebviewWindow<R>) -> 
     }
 }
 
+#[cfg(target_os = "macos")]
+fn is_in_window_non_key_event<R: Runtime>(win: &tauri::WebviewWindow<R>) -> bool {
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2::{msg_send, MainThreadMarker};
+    use objc2_app_kit::NSApplication;
+
+    let Some(mtm) = MainThreadMarker::new() else {
+        return true;
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    let ev: Option<Retained<AnyObject>> = unsafe { msg_send![&*app, currentEvent] };
+    let Some(ev) = ev else {
+        return true;
+    };
+    // NSEventTypeKeyDown == 10
+    let ev_type: usize = unsafe { msg_send![&*ev, type] };
+    if ev_type == 10 {
+        return false;
+    }
+    let ev_win: *const AnyObject = unsafe { msg_send![&*ev, window] };
+    let win_ptr = win
+        .ns_window()
+        .ok()
+        .map(|p| p as *const AnyObject)
+        .unwrap_or(std::ptr::null());
+    !win_ptr.is_null() && ev_win == win_ptr
+}
+
 pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
     let focused = app
         .webview_windows()
@@ -200,6 +229,15 @@ pub fn on_event<R: Runtime>(app: &AppHandle<R>, id: &str) {
                 let _ = w.set_focus();
                 let _ = w.emit_to(w.label(), "menu", id.to_string());
             }
+        }
+        #[cfg(target_os = "macos")]
+        "copy" => {
+            let emit_id = if is_in_window_non_key_event(&win) {
+                "copy_text"
+            } else {
+                "copy"
+            };
+            let _ = win.emit_to(win.label(), "menu", emit_id.to_string());
         }
         _ => {
             let _ = win.emit_to(win.label(), "menu", id.to_string());

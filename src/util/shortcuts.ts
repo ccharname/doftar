@@ -8,10 +8,10 @@ const SHEET: { group: string; keys: [string, string, string?][] }[] = [
   {
     group: "Files",
     keys: [
-      ["Open selection", "⌘↓ or Enter", "Enter"],
+      ["Open selection", "⌘↓ or ⌘O", "Enter"],
       [os("Quick Look", "Preview in the built-in viewer"), "Space"],
       ["Properties", "⌘I or ⌥Enter", "Alt+Enter"],
-      ["Rename (several items: batch rename)", "F2"],
+      ["Rename (several items: batch rename)", "Return or F2", "F2"],
       ["New folder / text document", "⌘⇧N / ⌘⌥N", "Ctrl+Shift+N / Ctrl+Alt+N"],
       ["New folder with selection", "⌃⌘N"],
       ["Duplicate", "⌘D", "Ctrl+D"],

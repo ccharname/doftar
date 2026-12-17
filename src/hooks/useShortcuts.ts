@@ -164,6 +164,16 @@ export function useShortcuts() {
             e.preventDefault();
             tabs.closeTab(tabs.activeId);
             return;
+          case "o":
+            if (e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            if (active.selection.length === 1) {
+              const entry = getViewEntries().find(
+                (x) => x.path === active.selection[0]
+              );
+              if (entry) activateEntry(entry);
+            }
+            return;
           case "r":
             e.preventDefault();
             refreshByUser();
@@ -229,6 +239,10 @@ export function useShortcuts() {
           if (e.altKey) {
             // Alt+Enter is shown as Properties in the context menu.
             propertiesForSelection();
+            break;
+          }
+          if (!ON_LINUX) {
+            startRename();
             break;
           }
           if (active.selection.length === 1) {

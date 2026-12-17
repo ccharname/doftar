@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   copyDiagnostics,
+  copySelection,
   deleteSelection,
   diagnosticsCopied,
   showError,
@@ -129,6 +130,10 @@ export function useMenuEvents() {
       else if (modal) {
         if (!field) return;
         switch (id) {
+          case "copy":
+          case "copy_text":
+            document.execCommand("copy");
+            return;
           case "undo":
           case "redo":
             document.execCommand(id);
@@ -271,6 +276,13 @@ export function runCommand(id: string, field: TextField | null = focusedTextFiel
     case "redo":
       if (field) document.execCommand(id);
       else void (id === "undo" ? undoLast() : redoLast());
+      return;
+    case "copy_text":
+      if (field || window.getSelection()?.toString()) document.execCommand("copy");
+      return;
+    case "copy":
+      if (field || window.getSelection()?.toString()) document.execCommand("copy");
+      else copySelection();
       return;
     case "paste_move":
       if (!field) void paste(true);
